@@ -3,6 +3,8 @@
 //
 #include <unistd.h>
 #include <stdlib.h>
+#include <fcntl.h>
+#include <string.h>
 #include <fb/include/fb/ALog.h>
 
 #ifdef __aarch64__
@@ -290,57 +292,135 @@ int inline getArrayItemCount(char *const array[]) {
 }
 
 
-char **build_new_env(char *const envp[]) {
+static bool is_same_elf_class(const char *path) {
+    if (!path) {
+        return false;
+    }
+    int fd = syscall(__NR_openat, AT_FDCWD, path, O_RDONLY | O_CLOEXEC, 0);
+    if (fd < 0) {
+        return false;
+    }
+    unsigned char e_ident[5] = {0};
+    ssize_t n = read(fd, e_ident, sizeof(e_ident));
+    close(fd);
+    if (n < 5 || e_ident[0] != 0x7f || e_ident[1] != 'E' || e_ident[2] != 'L' || e_ident[3] != 'F') {
+        return false;
+    }
+    unsigned char expected_class = (sizeof(void *) == 8) ? 2 : 1;
+    return e_ident[4] == expected_class;
+}
+
+char **build_new_env(char *const envp[], bool inject_preload, char **out_ld_preload) {
+    *out_ld_preload = NULL;
     char *provided_ld_preload = NULL;
     int provided_ld_preload_index = -1;
-    int orig_envp_count = getArrayItemCount(envp);
+    int orig_envp_count = envp ? getArrayItemCount(envp) : 0;
 
     for (int i = 0; i < orig_envp_count; i++) {
-        if (strstr(envp[i], "LD_PRELOAD")) {
+        if (strncmp(envp[i], "LD_PRELOAD=", 11) == 0) {
             provided_ld_preload = envp[i];
             provided_ld_preload_index = i;
         }
     }
-    char ld_preload[200];
+
     char *so_path = getenv("V_SO_PATH");
-    if (provided_ld_preload) {
-        sprintf(ld_preload, "LD_PRELOAD=%s:%s", so_path, provided_ld_preload + 11);
-    } else {
-        sprintf(ld_preload, "LD_PRELOAD=%s", so_path);
-    }
-    int new_envp_count = orig_envp_count
-                         + get_keep_item_count()
-                         + get_forbidden_item_count()
-                         + get_replace_item_count() * 2 + 1;
-    if (provided_ld_preload) {
-        new_envp_count--;
-    }
-    char **new_envp = (char **) malloc(new_envp_count * sizeof(char *));
-    int cur = 0;
-    new_envp[cur++] = ld_preload;
-    for (int i = 0; i < orig_envp_count; ++i) {
-        if (i != provided_ld_preload_index) {
-            new_envp[cur++] = envp[i];
+    char *ld_preload = NULL;
+    if (inject_preload && so_path && so_path[0] != '\0') {
+        size_t len = strlen("LD_PRELOAD=") + strlen(so_path) + 2
+                     + (provided_ld_preload ? strlen(provided_ld_preload + 11) : 0);
+        ld_preload = (char *) malloc(len);
+        if (ld_preload) {
+            if (provided_ld_preload) {
+                sprintf(ld_preload, "LD_PRELOAD=%s:%s", so_path, provided_ld_preload + 11);
+            } else {
+                sprintf(ld_preload, "LD_PRELOAD=%s", so_path);
+            }
+            *out_ld_preload = ld_preload;
         }
     }
-    for (int i = 0; environ[i]; ++i) {
-        if (environ[i][0] == 'V' && environ[i][1] == '_') {
-            new_envp[cur++] = environ[i];
+
+    int v_env_count = 0;
+    if (inject_preload && environ) {
+        for (int i = 0; environ[i]; ++i) {
+            if (environ[i][0] == 'V' && environ[i][1] == '_') {
+                v_env_count++;
+            }
+        }
+    }
+
+    int new_envp_count = orig_envp_count + v_env_count + 2;
+    char **new_envp = (char **) malloc(new_envp_count * sizeof(char *));
+    int cur = 0;
+    if (ld_preload) {
+        new_envp[cur++] = ld_preload;
+    }
+    for (int i = 0; i < orig_envp_count; ++i) {
+        if (i == provided_ld_preload_index) {
+            // Skip inherited LD_PRELOAD when we already merged it or when bitness mismatches libva++.so
+            if (!inject_preload && (!so_path || !strstr(envp[i], so_path))) {
+                new_envp[cur++] = envp[i];
+            }
+            continue;
+        }
+        new_envp[cur++] = envp[i];
+    }
+    if (inject_preload && environ) {
+        for (int i = 0; environ[i]; ++i) {
+            if (environ[i][0] == 'V' && environ[i][1] == '_') {
+                new_envp[cur++] = environ[i];
+            }
         }
     }
     new_envp[cur] = NULL;
     return new_envp;
 }
 
-char **build_new_argv(char *const envp[]) {
-    char *provided_ld_preload = NULL;
-    int provided_ld_preload_index = -1;
-    int orig_envp_count = getArrayItemCount(envp);
+static char *relocate_dex2oat_arg(const char *arg) {
+    static const char *kPathPrefixes[] = {
+            "--dex-file=",
+            "--oat-file=",
+            "--oat-location=",
+            "--profile-file=",
+            NULL
+    };
+    for (int p = 0; kPathPrefixes[p] != NULL; ++p) {
+        size_t prefix_len = strlen(kPathPrefixes[p]);
+        if (strncmp(arg, kPathPrefixes[p], prefix_len) == 0) {
+            const char *orig_path = arg + prefix_len;
+            int res = 0;
+            const char *redirected = relocate_path(orig_path, &res);
+            if (redirected && redirected != orig_path) {
+                char *buf = (char *) malloc(prefix_len + strlen(redirected) + 1);
+                if (buf) {
+                    memcpy(buf, kPathPrefixes[p], prefix_len);
+                    strcpy(buf + prefix_len, redirected);
+                }
+                FREE(redirected, orig_path);
+                return buf;
+            }
+            FREE(redirected, orig_path);
+            break;
+        }
+    }
+    return NULL;
+}
 
-    for (int i = 0; i < orig_envp_count; i++) {
-        if (strstr(envp[i], "compiler-filter")) {
-            provided_ld_preload = envp[i];
-            provided_ld_preload_index = i;
+char **build_new_argv(char *const argv[], bool relocate_paths, char ***out_allocs, int *out_alloc_count) {
+    *out_allocs = NULL;
+    *out_alloc_count = 0;
+
+    int provided_filter_index = -1;
+    bool has_compile_pic = false;
+    bool has_debuggable = false;
+    int orig_argv_count = argv ? getArrayItemCount(argv) : 0;
+
+    for (int i = 0; i < orig_argv_count; i++) {
+        if (strstr(argv[i], "compiler-filter")) {
+            provided_filter_index = i;
+        } else if (strcmp(argv[i], "--compile-pic") == 0) {
+            has_compile_pic = true;
+        } else if (strcmp(argv[i], "--debuggable") == 0) {
+            has_debuggable = true;
         }
     }
     char *api_level_char = getenv("V_API_LEVEL");
@@ -350,34 +430,46 @@ char **build_new_argv(char *const envp[]) {
     static const char *kFilterInterpret = "--compiler-filter=interpret-only";
     const char *target_filter = (api_level > 25) ? kFilterQuicken : kFilterInterpret;
 
-    int new_envp_count = orig_envp_count + 4;
-    char **new_envp = (char **) malloc(new_envp_count * sizeof(char *));
+    int new_argv_count = orig_argv_count + 5;
+    char **new_argv = (char **) malloc(new_argv_count * sizeof(char *));
+    char **allocs = relocate_paths ? (char **) malloc((orig_argv_count + 1) * sizeof(char *)) : NULL;
+    int alloc_cur = 0;
     int cur = 0;
-    for (int i = 0; i < orig_envp_count; ++i) {
-        if (i != provided_ld_preload_index) {
-            new_envp[cur++] = envp[i];
+    for (int i = 0; i < orig_argv_count; ++i) {
+        if (i == provided_filter_index) {
+            new_argv[cur++] = (char *) target_filter;
+        } else if (relocate_paths) {
+            char *relocated = relocate_dex2oat_arg(argv[i]);
+            if (relocated) {
+                new_argv[cur++] = relocated;
+                if (allocs) {
+                    allocs[alloc_cur++] = relocated;
+                }
+            } else {
+                new_argv[cur++] = argv[i];
+            }
         } else {
-            new_envp[cur++] = (char *) target_filter;
+            new_argv[cur++] = argv[i];
         }
     }
 
-    if (api_level >= 22) {
-        new_envp[cur++] = (char *) "--compile-pic";
+    if (provided_filter_index == -1) {
+        new_argv[cur++] = (char *) target_filter;
     }
-    if (api_level >= 23) {
-        new_envp[cur++] = (char *) (api_level > 25 ? "--inline-max-code-units=0" : "--inline-depth-limit=0");
+    if (api_level >= 22 && !has_compile_pic) {
+        new_argv[cur++] = (char *) "--compile-pic";
     }
-    if (api_level >= 28) {
-        new_envp[cur++] = (char *) "--debuggable";
+    if (api_level >= 23 && api_level <= 25) {
+        new_argv[cur++] = (char *) "--inline-depth-limit=0";
     }
-    new_envp[cur] = NULL;
+    if (api_level >= 28 && !has_debuggable) {
+        new_argv[cur++] = (char *) "--debuggable";
+    }
+    new_argv[cur] = NULL;
 
-//    int n = getArrayItemCount(new_envp);
-//    for (int i = 0; i < n; i++) {
-//        ALOGE("dex2oat : %s", new_envp[i]);
-//    }
-
-    return new_envp;
+    *out_allocs = allocs;
+    *out_alloc_count = alloc_cur;
+    return new_argv;
 }
 
 // int (*origin_execve)(const char *pathname, char *const argv[], char *const envp[]);
@@ -399,10 +491,23 @@ HOOK_DEF(int, execve, const char *pathname, char *argv[], char *const envp[]) {
         }
     }
     if (strstr(pathname, "dex2oat")) {
-        char **new_envp = build_new_env(envp);
-        char **new_argv = build_new_argv(argv);
+        bool same_arch = is_same_elf_class(redirect_path);
+        char *allocated_ld_preload = NULL;
+        char **allocated_args = NULL;
+        int allocated_arg_count = 0;
+        char **new_envp = build_new_env(envp, same_arch, &allocated_ld_preload);
+        char **new_argv = build_new_argv(argv, !same_arch, &allocated_args, &allocated_arg_count);
         int ret = syscall(__NR_execve, redirect_path, new_argv, new_envp);
         FREE(redirect_path, pathname);
+        if (allocated_ld_preload) {
+            free(allocated_ld_preload);
+        }
+        if (allocated_args) {
+            for (int i = 0; i < allocated_arg_count; ++i) {
+                free(allocated_args[i]);
+            }
+            free(allocated_args);
+        }
         free(new_envp);
         free(new_argv);
         return ret;

@@ -49,7 +49,6 @@ public class ArtDexOptimizer {
         }
         if (Build.VERSION.SDK_INT > 25) {
             commandAndParams.add("--compiler-filter=quicken");
-            commandAndParams.add("--inline-max-code-units=0");
         } else {
             commandAndParams.add("--compiler-filter=interpret-only");
             if (Build.VERSION.SDK_INT >= 23) {
