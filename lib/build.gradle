@@ -1,19 +1,25 @@
 apply plugin: 'com.android.library'
 
 android {
-    compileSdkVersion 28
-    buildToolsVersion '28.0.3'
+    namespace 'com.lody.virtual'
+    compileSdk 28
 
     defaultConfig {
-        minSdkVersion 21
-        targetSdkVersion 22
-        versionCode 1
-        versionName "1.0"
+        minSdk 21
+        targetSdk 22
         externalNativeBuild {
             ndkBuild {
                 abiFilters "arm64-v8a", "x86_64"
             }
         }
+    }
+    buildFeatures {
+        aidl true
+        buildConfig true
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
     }
     buildTypes {
         release {
@@ -26,9 +32,9 @@ android {
             path file("src/main/jni/Android.mk")
         }
     }
-    lintOptions {
+    lint {
         //IJobService need NewApi
-        warning 'NewApi','OnClick'
+        warning 'NewApi', 'OnClick'
         checkReleaseBuilds false
         // Or, if you prefer, you can continue to check for errors in release builds,
         // but continue the build even when errors are found:

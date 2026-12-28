@@ -21,5 +21,5 @@ public class ParceledListSlice {
     public static RefMethod<Boolean> isLastSlice;
     public static RefMethod<Parcelable> populateList;
     public static RefMethod<Void> setLastSlice;
-    public static RefMethod<List<?>> getList;
+    public static RefMethod<List> getList;
 }

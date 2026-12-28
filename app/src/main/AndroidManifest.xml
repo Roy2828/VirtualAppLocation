@@ -1,12 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:tools="http://schemas.android.com/tools"
-    package="io.virtualapp">
+    xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 
-    <uses-sdk tools:overrideLibrary="com.android.launcher3,android.support.dynamicanimation" />
+    <uses-sdk tools:overrideLibrary="com.android.launcher3,androidx.dynamicanimation" />
 
     <application
         android:name=".XApp"
@@ -19,11 +18,6 @@
         <meta-data
             android:name="android.max_aspect"
             android:value="2.3"
-            tools:replace="android:value" />
-
-        <meta-data
-            android:name="android.support.VERSION"
-            android:value="com.android.support:design:25.4.0"
             tools:replace="android:value" />
 
         <activity

@@ -11,7 +11,7 @@ import android.graphics.drawable.Drawable;
 import android.net.Uri;
 import android.os.Bundle;
 import android.provider.Settings;
-import android.support.annotation.Nullable;
+import androidx.annotation.Nullable;
 import android.text.TextUtils;
 import android.view.LayoutInflater;
 import android.view.MenuItem;
@@ -154,16 +154,13 @@ public class AppManageActivity extends VActivity {
         }
 
         popupMenu.setOnMenuItemClickListener(item -> {
-            switch (item.getItemId()) {
-                case R.id.action_uninstall:
-                    showUninstallDialog(appManageInfo, appManageInfo.getName());
-                    break;
-                case R.id.action_repair:
-                    showRepairDialog(appManageInfo);
-                    break;
-                case R.id.action_redirect:
-                    showStorageRedirectDialog(appManageInfo);
-                    break;
+            int itemId = item.getItemId();
+            if (itemId == R.id.action_uninstall) {
+                showUninstallDialog(appManageInfo, appManageInfo.getName());
+            } else if (itemId == R.id.action_repair) {
+                showRepairDialog(appManageInfo);
+            } else if (itemId == R.id.action_redirect) {
+                showStorageRedirectDialog(appManageInfo);
             }
             return false;
         });

@@ -8,6 +8,8 @@ if (localProp.exists()) {
 def keyFile = file(properties.getProperty("keystore.path") ?: "/tmp/does_not_exist")
 
 android {
+    namespace 'io.virtualapp'
+
     signingConfigs {
         config {
             keyAlias properties.getProperty("keystore.alias")
@@ -17,22 +19,20 @@ android {
         }
     }
 
-    compileSdkVersion 28
-    buildToolsVersion '28.0.3'
+    compileSdk 28
     defaultConfig {
         applicationId "io.va.exposed64"
-        minSdkVersion 21
-        targetSdkVersion 23
+        minSdk 21
+        targetSdk 23
         versionCode 220
         versionName "0.22.0"
         multiDexEnabled false
-        android {
-            defaultConfig {
-                ndk {
-                    abiFilters "arm64-v8a", "x86_64"
-                }
-            }
+        ndk {
+            abiFilters "arm64-v8a", "x86_64"
         }
+    }
+    buildFeatures {
+        buildConfig true
     }
     // https://developer.android.com/studio/build/gradle-plugin-3-0-0-migration.html?utm_source=android-studio
     flavorDimensions 'main'
@@ -64,7 +64,7 @@ android {
         sourceCompatibility JavaVersion.VERSION_1_8
         targetCompatibility JavaVersion.VERSION_1_8
     }
-    lintOptions {
+    lint {
         checkReleaseBuilds false
         // Or, if you prefer, you can continue to check for errors in release builds,
         // but continue the build even when errors are found:
@@ -77,10 +77,10 @@ dependencies {
     implementation project(':lib')
     implementation project(':launcher')
     //Android Lib
-    implementation 'com.android.support:multidex:1.0.3'
-    implementation 'com.android.support:appcompat-v7:27.1.1'
-    implementation 'com.android.support:recyclerview-v7:27.1.1'
-    implementation 'com.android.support:design:27.1.1'
+    implementation 'androidx.multidex:multidex:2.0.1'
+    implementation 'androidx.appcompat:appcompat:1.0.2'
+    implementation 'androidx.recyclerview:recyclerview:1.0.0'
+    implementation 'com.google.android.material:material:1.0.0'
     //Promise Support
     implementation 'org.jdeferred:jdeferred-android-aar:1.2.4'
     // ThirdParty
@@ -96,8 +96,6 @@ dependencies {
     implementation 'moe.feng:AlipayZeroSdk:1.1'
 
     //Glide
-    implementation ('com.github.bumptech.glide:glide:4.8.0') {
-        exclude(group: "com.android.support")
-    }
-    annotationProcessor 'com.github.bumptech.glide:compiler:4.8.0'
+    implementation 'com.github.bumptech.glide:glide:4.11.0'
+    annotationProcessor 'com.github.bumptech.glide:compiler:4.11.0'
 }
