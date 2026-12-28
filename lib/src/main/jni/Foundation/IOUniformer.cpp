@@ -343,13 +343,12 @@ char **build_new_argv(char *const envp[]) {
             provided_ld_preload_index = i;
         }
     }
-    char ld_preload[40];
-    if (provided_ld_preload) {
-        sprintf(ld_preload, "--compiler-filter=%s", "everything");
-    }
-
     char *api_level_char = getenv("V_API_LEVEL");
-    int api_level = atoi(api_level_char);
+    int api_level = api_level_char ? atoi(api_level_char) : 0;
+
+    static const char *kFilterQuicken = "--compiler-filter=quicken";
+    static const char *kFilterInterpret = "--compiler-filter=interpret-only";
+    const char *target_filter = (api_level > 25) ? kFilterQuicken : kFilterInterpret;
 
     int new_envp_count = orig_envp_count + 4;
     char **new_envp = (char **) malloc(new_envp_count * sizeof(char *));
@@ -358,8 +357,7 @@ char **build_new_argv(char *const envp[]) {
         if (i != provided_ld_preload_index) {
             new_envp[cur++] = envp[i];
         } else {
-            new_envp[i] = ld_preload;
-            cur++;
+            new_envp[cur++] = (char *) target_filter;
         }
     }
 

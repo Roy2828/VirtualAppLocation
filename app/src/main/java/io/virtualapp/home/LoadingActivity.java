@@ -1,5 +1,6 @@
 package io.virtualapp.home;
 
+import android.Manifest;
 import android.app.ActivityManager;
 import android.content.Context;
 import android.content.Intent;
@@ -148,6 +149,17 @@ public class LoadingActivity extends VActivity {
             Log.i(TAG, "target package: " + packageName + " targetSdkVersion: " + targetSdkVersion);
 
             if (targetSdkVersion >= RUNTIME_PERMISSION_API_LEVEL) {
+                if (ContextCompat.checkSelfPermission(this, Manifest.permission.WRITE_EXTERNAL_STORAGE)
+                        != PackageManager.PERMISSION_GRANTED
+                        && !Once.beenDone("host_storage_permission_requested")) {
+                    Once.markDone("host_storage_permission_requested");
+                    intentToLaunch = intent;
+                    userToLaunch = userId;
+                    ActivityCompat.requestPermissions(this,
+                            new String[]{Manifest.permission.READ_EXTERNAL_STORAGE, Manifest.permission.WRITE_EXTERNAL_STORAGE},
+                            REQUEST_PERMISSION_CODE + 1);
+                    return;
+                }
                 Log.i(TAG, "target package support runtime permission, launch directly.");
                 launchActivityWithDelay(intent, userId);
             } else {
@@ -229,6 +241,14 @@ public class LoadingActivity extends VActivity {
     @Override
     public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions, @NonNull int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == REQUEST_PERMISSION_CODE + 1) {
+            if (intentToLaunch != null) {
+                launchActivityWithDelay(intentToLaunch, userToLaunch);
+            } else {
+                finish();
+            }
+            return;
+        }
         if (requestCode == REQUEST_PERMISSION_CODE) {
             boolean allGranted = true;
             for (int grantResult : grantResults) {

@@ -3,24 +3,25 @@ package com.lody.virtual.client.hook.proxies.location;
 import android.location.Location;
 import android.os.Build.VERSION;
 import android.os.Handler;
+import android.os.Looper;
 
 import com.lody.virtual.client.ipc.VirtualLocationManager;
 import com.lody.virtual.remote.vloc.VLocation;
 
-import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
 import java.util.Timer;
 import java.util.TimerTask;
+import java.util.concurrent.ConcurrentHashMap;
 
 import mirror.android.location.LocationManager;
 
 
 public class GPSListenerThread extends TimerTask {
     private static GPSListenerThread INSTANCE;
-    private Handler handler = new Handler();
+    private Handler handler = new Handler(Looper.getMainLooper());
     private boolean isRunning = false;
-    private HashMap<Object, Long> listeners = new HashMap<>();
+    private ConcurrentHashMap<Object, Long> listeners = new ConcurrentHashMap<>();
     private Timer timer = new Timer();
 
     static {
@@ -49,7 +50,7 @@ public class GPSListenerThread extends TimerTask {
             try {
                 if (!listeners.isEmpty()) {
                     VLocation vLocation = VirtualLocationManager.get().getLocation();
-                    if (vLocation != null) {
+                    if (vLocation != null && !vLocation.isEmpty()) {
                         Location location = vLocation.toSysLocation();
                         //noinspection unchecked
                         Set<Map.Entry> entries = listeners.entrySet();
@@ -89,14 +90,26 @@ public class GPSListenerThread extends TimerTask {
     }
 
     public void addListenerTransport(Object transport) {
+        if (transport == null) {
+            return;
+        }
         this.listeners.put(transport, System.currentTimeMillis());
         if (!isRunning) {
             synchronized (this) {
                 if (!isRunning) {
                     isRunning = true;
-                    timer.schedule(this, 1000, 1000);
+                    timer.schedule(this, 200, 1000);
                 }
             }
+        } else {
+            handler.postDelayed(new Runnable() {
+                @Override
+                public void run() {
+                    if (LocationManager.mListeners != null) {
+                        notifyLocation(LocationManager.mListeners.get(transport));
+                    }
+                }
+            }, 200);
         }
     }
 
@@ -115,31 +128,40 @@ public class GPSListenerThread extends TimerTask {
             for (Map.Entry entry : this.listeners.entrySet()) {
                 try {
                     Object transport = entry.getKey();
-                    Map gpsStatusListeners;
+                    Map gpsStatusListeners = null;
                     if (VERSION.SDK_INT >= 24) {
-                        Map nmeaListeners = LocationManager.mGnssNmeaListeners.get(transport);
-                        notifyGPSStatus(LocationManager.mGnssStatusListeners.get(transport));
-                        notifyMNmeaListener(nmeaListeners);
-                        gpsStatusListeners = LocationManager.mGpsStatusListeners.get(transport);
-                        notifyGPSStatus(gpsStatusListeners);
-                        notifyMNmeaListener(LocationManager.mGpsNmeaListeners.get(transport));
-                    } else {
-                        gpsStatusListeners = LocationManager.mGpsStatusListeners.get(transport);
-                        notifyGPSStatus(gpsStatusListeners);
-                        notifyMNmeaListener(LocationManager.mNmeaListeners.get(transport));
-                    }
-                    final Map listeners = LocationManager.mListeners.get(transport);
-                    if (gpsStatusListeners != null && !gpsStatusListeners.isEmpty()) {
-                        if (listeners == null || listeners.isEmpty()) {
-                            // listeners not ready
-                            handler.postDelayed(new Runnable() {
-                                public void run() {
-                                    GPSListenerThread.this.notifyLocation(listeners);
-                                }
-                            }, 100);
-                        } else {
-                            notifyLocation(listeners);
+                        if (LocationManager.mGnssStatusListeners != null) {
+                            notifyGPSStatus(LocationManager.mGnssStatusListeners.get(transport));
                         }
+                        if (LocationManager.mGnssNmeaListeners != null) {
+                            notifyMNmeaListener(LocationManager.mGnssNmeaListeners.get(transport));
+                        }
+                        if (LocationManager.mGpsStatusListeners != null) {
+                            gpsStatusListeners = LocationManager.mGpsStatusListeners.get(transport);
+                            notifyGPSStatus(gpsStatusListeners);
+                        }
+                        if (LocationManager.mGpsNmeaListeners != null) {
+                            notifyMNmeaListener(LocationManager.mGpsNmeaListeners.get(transport));
+                        }
+                    } else {
+                        if (LocationManager.mGpsStatusListeners != null) {
+                            gpsStatusListeners = LocationManager.mGpsStatusListeners.get(transport);
+                            notifyGPSStatus(gpsStatusListeners);
+                        }
+                        if (LocationManager.mNmeaListeners != null) {
+                            notifyMNmeaListener(LocationManager.mNmeaListeners.get(transport));
+                        }
+                    }
+                    final Map mListeners = LocationManager.mListeners != null ? LocationManager.mListeners.get(transport) : null;
+                    if (mListeners != null && !mListeners.isEmpty()) {
+                        notifyLocation(mListeners);
+                    } else if (gpsStatusListeners != null && !gpsStatusListeners.isEmpty()) {
+                        handler.postDelayed(new Runnable() {
+                            public void run() {
+                                Map delayed = LocationManager.mListeners != null ? LocationManager.mListeners.get(transport) : null;
+                                GPSListenerThread.this.notifyLocation(delayed);
+                            }
+                        }, 100);
                     }
                 } catch (Exception e) {
                     e.printStackTrace();

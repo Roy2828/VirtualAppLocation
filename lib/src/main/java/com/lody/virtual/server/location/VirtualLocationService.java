@@ -126,7 +126,6 @@ public class VirtualLocationService extends IVirtualLocationManager.Stub {
     public int getMode(int userId, String pkg) throws RemoteException {
         synchronized (mLocConfigs) {
             VLocConfig config = getOrCreateConfig(userId, pkg);
-            mPersistenceLayer.save();
             return config.mode;
         }
     }
@@ -192,78 +191,89 @@ public class VirtualLocationService extends IVirtualLocationManager.Stub {
 
     @Override
     public VCell getCell(int userId, String pkg) throws RemoteException {
-        VLocConfig config = getOrCreateConfig(userId, pkg);
-        mPersistenceLayer.save();
-        switch (config.mode) {
-            case MODE_USE_SELF:
-                return config.cell;
-            case MODE_USE_GLOBAL:
-                return mGlobalConfig.cell;
-            case MODE_CLOSE:
-            default:
-                return null;
+        synchronized (mLocConfigs) {
+            VLocConfig config = getOrCreateConfig(userId, pkg);
+            switch (config.mode) {
+                case MODE_USE_SELF:
+                    return config.cell;
+                case MODE_USE_GLOBAL:
+                    return mGlobalConfig.cell;
+                case MODE_CLOSE:
+                default:
+                    return null;
+            }
         }
     }
 
     @Override
     public List<VCell> getAllCell(int userId, String pkg) throws RemoteException {
-        VLocConfig config = getOrCreateConfig(userId, pkg);
-        mPersistenceLayer.save();
-        switch (config.mode) {
-            case MODE_USE_SELF:
-                return config.allCell;
-            case MODE_USE_GLOBAL:
-                return mGlobalConfig.allCell;
-            case MODE_CLOSE:
-            default:
-                return null;
+        synchronized (mLocConfigs) {
+            VLocConfig config = getOrCreateConfig(userId, pkg);
+            switch (config.mode) {
+                case MODE_USE_SELF:
+                    return config.allCell;
+                case MODE_USE_GLOBAL:
+                    return mGlobalConfig.allCell;
+                case MODE_CLOSE:
+                default:
+                    return null;
+            }
         }
     }
 
     @Override
     public List<VCell> getNeighboringCell(int userId, String pkg) throws RemoteException {
-        VLocConfig config = getOrCreateConfig(userId, pkg);
-        mPersistenceLayer.save();
-        switch (config.mode) {
-            case MODE_USE_SELF:
-                return config.neighboringCell;
-            case MODE_USE_GLOBAL:
-                return mGlobalConfig.neighboringCell;
-            case MODE_CLOSE:
-            default:
-                return null;
+        synchronized (mLocConfigs) {
+            VLocConfig config = getOrCreateConfig(userId, pkg);
+            switch (config.mode) {
+                case MODE_USE_SELF:
+                    return config.neighboringCell;
+                case MODE_USE_GLOBAL:
+                    return mGlobalConfig.neighboringCell;
+                case MODE_CLOSE:
+                default:
+                    return null;
+            }
         }
     }
 
     @Override
     public void setLocation(int userId, String pkg, VLocation loc) throws RemoteException {
-        getOrCreateConfig(userId, pkg).location = loc;
-        mPersistenceLayer.save();
+        synchronized (mLocConfigs) {
+            getOrCreateConfig(userId, pkg).location = loc;
+            mPersistenceLayer.save();
+        }
     }
 
     @Override
     public VLocation getLocation(int userId, String pkg) throws RemoteException {
-        VLocConfig config = getOrCreateConfig(userId, pkg);
-        mPersistenceLayer.save();
-        switch (config.mode) {
-            case MODE_USE_SELF:
-                return config.location;
-            case MODE_USE_GLOBAL:
-                return mGlobalConfig.location;
-            case MODE_CLOSE:
-            default:
-                return null;
+        synchronized (mLocConfigs) {
+            VLocConfig config = getOrCreateConfig(userId, pkg);
+            switch (config.mode) {
+                case MODE_USE_SELF:
+                    return config.location;
+                case MODE_USE_GLOBAL:
+                    return mGlobalConfig.location;
+                case MODE_CLOSE:
+                default:
+                    return null;
+            }
         }
     }
 
     @Override
     public void setGlobalLocation(VLocation loc) throws RemoteException {
-        mGlobalConfig.location = loc;
+        synchronized (mLocConfigs) {
+            mGlobalConfig.location = loc;
+            mPersistenceLayer.save();
+        }
     }
 
     @Override
     public VLocation getGlobalLocation() throws RemoteException {
-        return mGlobalConfig.location;
+        synchronized (mLocConfigs) {
+            return mGlobalConfig.location;
+        }
     }
 
 }

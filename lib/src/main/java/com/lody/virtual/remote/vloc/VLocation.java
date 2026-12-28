@@ -6,6 +6,8 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Parcel;
 import android.os.Parcelable;
+import android.os.SystemClock;
+import android.text.TextUtils;
 
 import com.lody.virtual.client.env.VirtualGPSSatalines;
 import com.lody.virtual.helper.utils.Reflect;
@@ -79,18 +81,30 @@ public class VLocation implements Parcelable {
     }
 
     public Location toSysLocation() {
-        Location location = new Location(LocationManager.GPS_PROVIDER);
-        location.setAccuracy(8f);
+        return toSysLocation(LocationManager.GPS_PROVIDER);
+    }
+
+    public Location toSysLocation(String provider) {
+        Location location = new Location(TextUtils.isEmpty(provider) ? LocationManager.GPS_PROVIDER : provider);
+        location.setAccuracy(accuracy > 0 ? accuracy : 8f);
         Bundle extraBundle = new Bundle();
         location.setBearing(bearing);
-        Reflect.on(location).call("setIsFromMockProvider", false);
+        try {
+            Reflect.on(location).call("setIsFromMockProvider", false);
+        } catch (Throwable ignored) {
+            try {
+                Reflect.on(location).call("setMock", false);
+            } catch (Throwable ignored2) {
+            }
+        }
         location.setLatitude(latitude);
         location.setLongitude(longitude);
+        location.setAltitude(altitude);
         location.setSpeed(speed);
         location.setTime(System.currentTimeMillis());
         location.setExtras(extraBundle);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.JELLY_BEAN_MR1) {
-            location.setElapsedRealtimeNanos(277000000);
+            location.setElapsedRealtimeNanos(SystemClock.elapsedRealtimeNanos());
         }
         int svCount = VirtualGPSSatalines.get().getSvCount();
         extraBundle.putInt("satellites", svCount);

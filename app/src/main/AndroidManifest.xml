@@ -76,6 +76,19 @@
             android:theme="@style/Theme.AppCompat.Light" />
 
         <activity
+            android:name=".location.VirtualLocationActivity"
+            android:label="@string/menu_virtual_location"
+            android:screenOrientation="portrait"
+            android:theme="@style/Theme.AppCompat.Light" />
+
+        <activity
+            android:name=".location.LocationPickerActivity"
+            android:label="@string/location_picker_title"
+            android:screenOrientation="portrait"
+            android:theme="@style/Theme.AppCompat.Light"
+            android:windowSoftInputMode="adjustResize|stateHidden" />
+
+        <activity
             android:name=".sys.ShareBridgeActivity"
             android:configChanges="keyboard|keyboardHidden|orientation"
             android:excludeFromRecents="true"

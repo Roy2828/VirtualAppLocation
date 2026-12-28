@@ -49,15 +49,17 @@ public class MethodProxies {
         public Object call(Object who, Method method, Object... args) throws Throwable {
             if (isFakeLocationEnable()) {
                 Object transport = ArrayUtils.getFirst(args, mirror.android.location.LocationManager.GpsStatusListenerTransport.TYPE);
-                Object locationManager = mirror.android.location.LocationManager.GpsStatusListenerTransport.this$0.get(transport);
-                mirror.android.location.LocationManager.GpsStatusListenerTransport.onGpsStarted.call(transport);
-                mirror.android.location.LocationManager.GpsStatusListenerTransport.onFirstFix.call(transport, 0);
-                if (mirror.android.location.LocationManager.GpsStatusListenerTransport.mListener.get(transport) != null) {
-                    MockLocationHelper.invokeSvStatusChanged(transport);
-                } else {
-                    MockLocationHelper.invokeNmeaReceived(transport);
+                if (transport != null) {
+                    Object locationManager = mirror.android.location.LocationManager.GpsStatusListenerTransport.this$0.get(transport);
+                    mirror.android.location.LocationManager.GpsStatusListenerTransport.onGpsStarted.call(transport);
+                    mirror.android.location.LocationManager.GpsStatusListenerTransport.onFirstFix.call(transport, 0);
+                    if (mirror.android.location.LocationManager.GpsStatusListenerTransport.mListener.get(transport) != null) {
+                        MockLocationHelper.invokeSvStatusChanged(transport);
+                    } else {
+                        MockLocationHelper.invokeNmeaReceived(transport);
+                    }
+                    GPSListenerThread.get().addListenerTransport(locationManager);
                 }
-                GPSListenerThread.get().addListenerTransport(locationManager);
                 return true;
             }
             return super.call(who, method, args);
@@ -124,8 +126,9 @@ public class MethodProxies {
             }
             if (isFakeLocationEnable()) {
                 VLocation loc = VirtualLocationManager.get().getLocation();
-                if (loc != null) {
-                    return loc.toSysLocation();
+                if (loc != null && !loc.isEmpty()) {
+                    String provider = (args.length > 0 && args[0] instanceof String) ? (String) args[0] : LocationManager.GPS_PROVIDER;
+                    return loc.toSysLocation(provider);
                 } else {
                     return null;
                 }
@@ -183,6 +186,13 @@ public class MethodProxies {
 
             }
             return super.call(who, method, args);
+        }
+    }
+
+    static class IsProviderEnabledForUser extends IsProviderEnabled {
+        @Override
+        public String getMethodName() {
+            return "isProviderEnabledForUser";
         }
     }
 
@@ -289,7 +299,7 @@ public class MethodProxies {
 
         @Override
         public Object afterCall(Object who, Method method, Object[] args, Object result) throws Throwable {
-            if (isFakeLocationEnable()) {
+            if (!isFakeLocationEnable() || result == null) {
                 return super.afterCall(who, method, args, result);
             }
             try {

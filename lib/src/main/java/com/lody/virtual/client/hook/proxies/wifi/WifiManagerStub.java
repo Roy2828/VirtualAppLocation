@@ -135,7 +135,7 @@ public class WifiManagerStub extends BinderInvocationProxy {
         @Override
         public Object call(Object who, Method method, Object... args) throws Throwable {
             WifiInfo wifiInfo = (WifiInfo) method.invoke(who, args);
-            if (isFakeLocationEnable()) {
+            if (wifiInfo != null && isFakeLocationEnable()) {
                 mirror.android.net.wifi.WifiInfo.mBSSID.set(wifiInfo, "00:00:00:00:00:00");
                 mirror.android.net.wifi.WifiInfo.mMacAddress.set(wifiInfo, "00:00:00:00:00:00");
             }
@@ -160,7 +160,7 @@ public class WifiManagerStub extends BinderInvocationProxy {
         public Object call(Object who, Method method, Object... args) throws Throwable {
 //            noinspection unchecked
             if (isFakeLocationEnable()) {
-                new ArrayList<ScanResult>(0);
+                return new ArrayList<ScanResult>(0);
             }
             return super.call(who, method, args);
         }

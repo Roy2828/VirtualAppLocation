@@ -42,6 +42,8 @@ android {
             //matchingFallbacks ['aosp']
             if (keyFile.exists()) {
                 signingConfig signingConfigs.config
+            } else {
+                signingConfig signingConfigs.debug
             }
         }
 

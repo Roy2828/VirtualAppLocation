@@ -88,6 +88,12 @@
     </PreferenceScreen>
 
     <Preference
+        android:key="settings_virtual_location"
+        android:persistent="false"
+        android:summary="@string/settings_virtual_location_summary"
+        android:title="@string/menu_virtual_location" />
+
+    <Preference
         android:key="settings_permission_manage"
         android:persistent="false"
         android:title="@string/settings_permission_manage_text" />

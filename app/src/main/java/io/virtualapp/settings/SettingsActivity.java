@@ -25,6 +25,7 @@ import io.virtualapp.R;
 import io.virtualapp.VCommends;
 import io.virtualapp.gms.FakeGms;
 import io.virtualapp.home.ListAppActivity;
+import io.virtualapp.location.VirtualLocationActivity;
 import io.virtualapp.utils.Misc;
 
 /**
@@ -53,6 +54,7 @@ public class SettingsActivity extends Activity {
     private static final String DISABLE_XPOSED = "advance_settings_disable_xposed";
     private static final String FILE_MANAGE = "settings_file_manage";
     private static final String PERMISSION_MANAGE = "settings_permission_manage";
+    private static final String VIRTUAL_LOCATION = "settings_virtual_location";
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -92,6 +94,7 @@ public class SettingsActivity extends Activity {
             Preference reboot = findPreference(REBOOT_KEY);
             Preference fileMange = findPreference(FILE_MANAGE);
             Preference permissionManage = findPreference(PERMISSION_MANAGE);
+            Preference virtualLocation = findPreference(VIRTUAL_LOCATION);
 
 
             SwitchPreference disableInstaller = (SwitchPreference) findPreference(DISABLE_INSTALLER_KEY);
@@ -231,6 +234,11 @@ public class SettingsActivity extends Activity {
             permissionManage.setOnPreferenceClickListener(preference -> {
                 OnlinePlugin.openOrDownload(getActivity(), OnlinePlugin.PERMISSION_MANAGE_PACKAGE,
                         OnlinePlugin.PERMISSION_MANAGE_URL, getString(R.string.install_permission_manager_tips));
+                return false;
+            });
+
+            virtualLocation.setOnPreferenceClickListener(preference -> {
+                startActivity(new Intent(getActivity(), VirtualLocationActivity.class));
                 return false;
             });
 

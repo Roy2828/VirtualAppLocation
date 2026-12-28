@@ -61,7 +61,15 @@ public class MockLocationHelper {
         int[] prns = satalines.getPrns();
         float[] elevations = satalines.getElevations();
         float[] azimuths = satalines.getAzimuths();
-        Object mGpsStatus = Reflect.on(locationManager).get("mGpsStatus");
+        Object mGpsStatus;
+        try {
+            mGpsStatus = Reflect.on(locationManager).get("mGpsStatus");
+        } catch (Throwable ignored) {
+            return;
+        }
+        if (mGpsStatus == null) {
+            return;
+        }
         try {
             setStatus = mGpsStatus.getClass().getDeclaredMethod("setStatus", Integer.TYPE, int[].class, float[].class, float[].class, float[].class, Integer.TYPE, Integer.TYPE, Integer.TYPE);
             setStatus.setAccessible(true);
@@ -114,7 +122,14 @@ public class MockLocationHelper {
                     snrs = satalines.getSnrs();
                     elevations = satalines.getElevations();
                     azimuths = satalines.getAzimuths();
-                    LocationManager.GnssStatusListenerTransport.onSvStatusChanged.call(transport, svCount, prnWithFlags, snrs, elevations, azimuths);
+                    if (LocationManager.GnssStatusListenerTransport.onSvStatusChanged != null) {
+                        float[] carrierFreqs = new float[prnWithFlags.length];
+                        LocationManager.GnssStatusListenerTransport.onSvStatusChanged.call(
+                                transport, svCount, prnWithFlags, snrs, elevations, azimuths, carrierFreqs);
+                    } else if (LocationManager.GnssStatusListenerTransportN.onSvStatusChanged != null) {
+                        LocationManager.GnssStatusListenerTransportN.onSvStatusChanged.call(
+                                transport, svCount, prnWithFlags, snrs, elevations, azimuths);
+                    }
                 } else if (aClass == LocationManager.GpsStatusListenerTransport.TYPE) {
                     svCount = satalines.getSvCount();
                     int[] prns = satalines.getPrns();
@@ -168,9 +183,10 @@ public class MockLocationHelper {
     }
 
     public static String getGPSLat(double v) {
-        int du = (int) v;
-        double fen = (v - (double) du) * 60.0d;
-        return du + leftZeroPad((int) fen, 2) + ":" + String.valueOf(fen).substring(2);
+        double abs = Math.abs(v);
+        int du = (int) abs;
+        double fen = (abs - (double) du) * 60.0d;
+        return String.format(Locale.US, "%02d%07.4f", du, fen);
     }
 
     private static String leftZeroPad(int num, int size) {

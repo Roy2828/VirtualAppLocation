@@ -34,6 +34,12 @@ public class LocationManager {
         public static RefObject<Object> this$0;
     }
 
+    public static class GnssStatusListenerTransportN {
+        public static Class<?> TYPE = RefClass.load(GnssStatusListenerTransportN.class, "android.location.LocationManager$GnssStatusListenerTransport");
+        @MethodParams({int.class, int[].class, float[].class, float[].class, float[].class})
+        public static RefMethod<Void> onSvStatusChanged;
+    }
+
     public static class GpsStatusListenerTransport {
         public static Class<?> TYPE = RefClass.load(GpsStatusListenerTransport.class, "android.location.LocationManager$GpsStatusListenerTransport");
         public static RefObject<Object> mListener;
